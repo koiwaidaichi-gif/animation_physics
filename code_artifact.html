@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>気体分子の運動論：二乗平均速度の導出シミュレーション</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Noto Sans JP & Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for crisp math rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Custom scrollbar for derivation panel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Range slider styling */
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+    .katex {
+      font-size: 1.08em;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 shadow-sm sticky top-0 z-20">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="7" cy="8" r="2.5" fill="currentColor" />
+            <circle cx="16" cy="6" r="2" fill="currentColor" />
+            <circle cx="14" cy="16" r="3" fill="#f97316" stroke="none" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 16l5-4m0 0h-3.5m3.5 0v3.5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight">高校物理：気体分子の運動論と二乗平均速度</h1>
+          <p class="text-xs sm:text-sm text-slate-500">一辺 $L$ の立方体容器モデルによる圧力 $P$ と $\sqrt{\overline{v^2}}$ の導出</p>
+        </div>
+      </div>
+
+      <!-- Playback & Global Mode Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-play-pause" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm transition">
+          <span id="icon-pause">⏸ 一時停止</span>
+          <span id="icon-play" class="hidden">▶ 再生</span>
+        </button>
+        <button id="btn-step-frame" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border border-slate-300 transition" title="一時停止中に1コマずつ進めて衝突の瞬間を観察します">
+          ⏭ コマ送り
+        </button>
+        <button id="btn-slow" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border border-slate-300 transition" title="壁への衝突の瞬間を観察できます">
+          🐢 スロー (0.25x)
+        </button>
+        <button id="btn-reset" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm border border-slate-300 transition">
+          ↺ リセット
+        </button>
+        <button id="btn-reset-view" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm border border-indigo-200 transition" title="立方体の回転角度を初期位置に戻します">
+          🎥 視点を戻す
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
+
+    <!-- Left Column: Simulation Canvas + Controls (7 cols on large screens) -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Simulation Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- Canvas Top Legend Bar -->
+        <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-4 flex-wrap">
+            <span class="flex items-center gap-1.5 font-semibold text-slate-700">
+              <span class="w-3.5 h-3.5 rounded-full bg-orange-500 inline-block shadow-sm ring-2 ring-orange-200"></span>
+              注目分子 (1個)
+            </span>
+            <span class="flex items-center gap-1.5 text-slate-600">
+              <span class="w-3 h-3 rounded-full bg-sky-500 inline-block"></span>
+              その他の分子
+            </span>
+            <span class="flex items-center gap-1.5 text-blue-700 font-medium">
+              <span class="w-3 h-3 rounded-sm bg-blue-500/25 border border-blue-600 inline-block"></span>
+              観測壁面 $S$ (面積 $L^2$)
+            </span>
+          </div>
+          <div id="collision-badge" class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold text-xs transition-colors">
+            壁衝突: 観測中
+          </div>
+        </div>
+
+        <!-- Responsive Canvas Wrapper (Bright Lab / Textbook Style for Projector Readability) -->
+        <div id="canvas-container" class="relative w-full aspect-[4/3] sm:aspect-[16/11] bg-gradient-to-b from-slate-50 via-white to-slate-100 select-none overflow-hidden cursor-grab active:cursor-grabbing">
+          <canvas id="simCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Overlay Physics Callout (Top-Left inside canvas) -->
+          <div class="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-slate-800 px-3 py-2 rounded-xl border border-slate-200 shadow-sm text-xs sm:text-sm pointer-events-none space-y-0.5">
+            <div class="text-slate-500 text-[11px] font-semibold">注目分子の速度ベクトル成分</div>
+            <div class="font-mono font-bold text-rose-600" id="hud-velocity">v = (0, 0, 0) m/s</div>
+            <div class="font-mono text-xs text-slate-700 font-semibold" id="hud-speed">|v| = 0 m/s</div>
+          </div>
+
+          <!-- Overlay Impulse Popup when hitting right wall -->
+          <div id="impulse-toast" class="opacity-0 transition-opacity duration-200 absolute top-3 right-3 bg-rose-600 text-white px-3.5 py-2 rounded-xl shadow-md border border-rose-500 text-xs sm:text-sm font-bold pointer-events-none">
+            壁面 $S$ に衝突！ 力積 $I = 2mv_x$
+          </div>
+
+          <!-- Bottom Dimension Hint -->
+          <div class="absolute bottom-2.5 left-3 right-3 flex justify-between items-center text-[11px] sm:text-xs text-slate-600 pointer-events-none flex-wrap gap-1">
+            <span class="bg-white/85 px-2 py-0.5 rounded border border-slate-200 font-medium">容器: 立方体（一辺 $L$，体積 $V = L^3$）</span>
+            <span class="bg-indigo-50/90 px-2 py-0.5 rounded border border-indigo-200 text-indigo-700 font-semibold">🖱️ ドラッグ / スワイプで3D回転</span>
+            <span id="collision-mode-label" class="bg-white/90 px-2 py-0.5 rounded border border-slate-200 text-emerald-700 font-semibold">理想気体モデル：分子間衝突 OFF</span>
+          </div>
+        </div>
+
+        <!-- Visual Option Checkboxes -->
+        <div class="p-3.5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs sm:text-sm">
+          <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-blue-400 transition select-none">
+            <input type="checkbox" id="chk-vx" checked class="w-4 h-4 rounded text-blue-600">
+            <span class="font-medium text-slate-700">$x$成分 ($v_x$) 分解</span>
+          </label>
+          <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-blue-400 transition select-none">
+            <input type="checkbox" id="chk-roundtrip" class="w-4 h-4 rounded text-blue-600">
+            <span class="font-medium text-slate-700">往復距離 $2L$ ガイド</span>
+          </label>
+          <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-blue-400 transition select-none">
+            <input type="checkbox" id="chk-trail" checked class="w-4 h-4 rounded text-blue-600">
+            <span class="font-medium text-slate-700">注目分子の軌跡</span>
+          </label>
+          <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-blue-400 transition select-none">
+            <input type="checkbox" id="chk-intermolecular" class="w-4 h-4 rounded text-blue-600">
+            <span class="font-medium text-slate-700">分子同士の衝突</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Interactive Parameter Controls Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+            <span class="w-2 h-5 bg-blue-600 rounded-full inline-block"></span>
+            実験条件（パラメータ操作）
+          </h2>
+          <span class="text-xs text-slate-500">スライダーや気体ボタンで変化を観察</span>
+        </div>
+
+        <!-- Gas Species Selector -->
+        <div>
+          <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-2">
+            気体の種類（モル質量 $M$・1分子の質量 $m$）
+          </label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="gas-buttons">
+            <button data-gas="H2" class="gas-btn px-3 py-2 rounded-xl border text-left transition bg-white border-slate-200 hover:border-blue-400">
+              <div class="font-bold text-slate-800 text-sm">水素 ($\text{H}_2$)</div>
+              <div class="text-xs text-slate-500">$M = 2.0\text{ g/mol}$</div>
+            </button>
+            <button data-gas="He" class="gas-btn px-3 py-2 rounded-xl border text-left transition bg-white border-slate-200 hover:border-blue-400">
+              <div class="font-bold text-slate-800 text-sm">ヘリウム ($\text{He}$)</div>
+              <div class="text-xs text-slate-500">$M = 4.0\text{ g/mol}$</div>
+            </button>
+            <button data-gas="N2" class="gas-btn px-3 py-2 rounded-xl border-2 text-left transition bg-blue-50 border-blue-600">
+              <div class="font-bold text-blue-900 text-sm">窒素 ($\text{N}_2$)</div>
+              <div class="text-xs text-blue-700">$M = 28\text{ g/mol}$</div>
+            </button>
+            <button data-gas="O2" class="gas-btn px-3 py-2 rounded-xl border text-left transition bg-white border-slate-200 hover:border-blue-400">
+              <div class="font-bold text-slate-800 text-sm">酸素 ($\text{O}_2$)</div>
+              <div class="text-xs text-slate-500">$M = 32\text{ g/mol}$</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sliders Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <!-- Temperature T -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="slider-temp" class="text-xs sm:text-sm font-semibold text-slate-700">絶対温度 $T$</label>
+              <span class="text-sm sm:text-base font-bold text-rose-600 font-mono" id="val-temp">300 K (27 ℃)</span>
+            </div>
+            <input type="range" id="slider-temp" min="100" max="600" step="10" value="300" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+              <span>100 K (低温)</span>
+              <span>300 K (常温)</span>
+              <span>600 K (高温)</span>
+            </div>
+          </div>
+
+          <!-- Number of Molecules N -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="slider-num" class="text-xs sm:text-sm font-semibold text-slate-700">分子の数 $N$ (表示数)</label>
+              <span class="text-sm sm:text-base font-bold text-blue-600 font-mono" id="val-num">30 個</span>
+            </div>
+            <input type="range" id="slider-num" min="1" max="80" step="1" value="30" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+              <span>1 個 (疎)</span>
+              <span>40 個</span>
+              <span>80 個 (密)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Column: Real-time Metrics, Velocity Distribution & Step-by-step Derivation (5 cols) -->
+    <div class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Real-Time Physical Quantities Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+          <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+            <span class="w-2 h-5 bg-emerald-500 rounded-full inline-block"></span>
+            リアルタイム物理量モニター
+          </h2>
+          <span class="text-xs text-slate-500">理論値とシミュレーション値</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- Root Mean Square Speed -->
+          <div class="bg-blue-50/80 border border-blue-200 p-3 rounded-xl">
+            <div class="text-xs font-semibold text-blue-800">二乗平均速度 $\sqrt{\overline{v^2}}$</div>
+            <div class="text-lg sm:text-xl font-bold text-blue-900 font-mono mt-0.5" id="stat-vrms">517 m/s</div>
+            <div class="text-[11px] text-blue-600 mt-0.5">公式: $\sqrt{3RT/M}$</div>
+          </div>
+
+          <!-- Mean Speed -->
+          <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl">
+            <div class="text-xs font-semibold text-slate-600">速さの単純平均 $\bar{v}$</div>
+            <div class="text-lg sm:text-xl font-bold text-slate-800 font-mono mt-0.5" id="stat-vavg">476 m/s</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">注意: $\sqrt{\overline{v^2}} > \bar{v}$</div>
+          </div>
+
+          <!-- Mean Kinetic Energy -->
+          <div class="bg-amber-50/80 border border-amber-200 p-3 rounded-xl">
+            <div class="text-xs font-semibold text-amber-800">平均運動エネルギー $\bar{K}$</div>
+            <div class="text-base sm:text-lg font-bold text-amber-900 font-mono mt-0.5" id="stat-ke">6.21 × 10⁻²¹ J</div>
+            <div class="text-[11px] text-amber-700 mt-0.5">$\frac{1}{2}m\overline{v^2} = \frac{3}{2}kT$ (温度のみで決まる)</div>
+          </div>
+
+          <!-- Relative Pressure -->
+          <div class="bg-indigo-50/80 border border-indigo-200 p-3 rounded-xl">
+            <div class="text-xs font-semibold text-indigo-800">壁への圧力 $P$ (相対値)</div>
+            <div class="text-base sm:text-lg font-bold text-indigo-900 font-mono mt-0.5" id="stat-pressure">1.00 × P₀</div>
+            <div class="text-[11px] text-indigo-600 mt-0.5">右壁衝突頻度: <span id="stat-freq">0</span> 回/秒</div>
+          </div>
+        </div>
+
+        <!-- Mini Speed Distribution & RMS vs Mean Bar Chart -->
+        <div class="mt-3 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-slate-700">分子の速さ分布と「平均 $\bar{v}$」vs「二乗平均速度 $\sqrt{\overline{v^2}}$」</span>
+            <span class="text-slate-500">縦線：速度の比較</span>
+          </div>
+          <div class="w-full h-28 bg-slate-50 rounded-xl border border-slate-200 relative overflow-hidden">
+            <canvas id="chartCanvas" class="w-full h-full block"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+            ※ 運動エネルギーは $v^2$ に比例するため、エネルギーの平均から逆算される <strong>二乗平均速度 $\sqrt{\overline{v^2}}$</strong> は、単なる速さの平均 $\bar{v}$ よりも少し大きい値になります。
+          </p>
+        </div>
+      </div>
+
+      <!-- Step-by-Step Formula Derivation Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex-1 flex flex-col">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+          <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+            <span class="w-2 h-5 bg-orange-500 rounded-full inline-block"></span>
+            ステップ別：二乗平均速度の導出
+          </h2>
+          <span class="text-xs font-medium text-orange-600 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">授業解説モード</span>
+        </div>
+
+        <!-- Step Navigation Tabs -->
+        <div class="grid grid-cols-4 gap-1.5 mb-3" id="step-tabs">
+          <button data-step="1" class="step-tab py-2 px-1 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition">
+            Step 1<br><span class="text-[10px] font-normal opacity-90">1回の力積</span>
+          </button>
+          <button data-step="2" class="step-tab py-2 px-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            Step 2<br><span class="text-[10px] font-normal">平均の力</span>
+          </button>
+          <button data-step="3" class="step-tab py-2 px-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            Step 3<br><span class="text-[10px] font-normal">圧力と等方性</span>
+          </button>
+          <button data-step="4" class="step-tab py-2 px-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            Step 4<br><span class="text-[10px] font-normal">二乗平均速度</span>
+          </button>
+        </div>
+
+        <!-- Step Content Container -->
+        <div id="step-content" class="flex-1 bg-slate-50 rounded-xl border border-slate-200 p-3.5 text-sm leading-relaxed text-slate-800 overflow-y-auto space-y-3">
+          <!-- Dynamically populated by JS -->
+        </div>
+
+        <!-- Step Prev/Next Footer -->
+        <div class="flex justify-between items-center mt-3 pt-2 border-t border-slate-100">
+          <button id="btn-prev-step" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold disabled:opacity-40 transition">
+            ← 前のステップ
+          </button>
+          <span id="step-indicator" class="text-xs font-semibold text-slate-500">1 / 4</span>
+          <button id="btn-next-step" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-40 transition">
+            次のステップ →
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    /**
+     * 高校物理：気体分子の運動論（二乗平均速度の導出と理解）シミュレーション
+     * - 3D透視投影を用いた一辺 L の立方体容器内での分子運動
+     * - 注目分子（オレンジ色）の速度ベクトル・x成分分解・往復軌跡表示
+     * - 右壁（観測面）との弾性衝突エフェクトと力積・衝突頻度の計測
+     * - ステップごとの数式導出ガイドとリアルタイム速度分布グラフ
+     */
+
+    // --- 物理定数 & 気体データ ---
+    const R_GAS = 8.314;       // 気体定数 [J/(mol·K)]
+    const N_A = 6.022e23;      // アボガドロ定数 [1/mol]
+    const K_B = R_GAS / N_A;   // ボルツマン定数 [J/K]
+
+    const GAS_DATA = {
+      H2: { name: '水素', formula: 'H₂', M_g: 2.0, color: '#38bdf8', radiusScale: 0.85 },
+      He: { name: 'ヘリウム', formula: 'He', M_g: 4.0, color: '#34d399', radiusScale: 0.9 },
+      N2: { name: '窒素', formula: 'N₂', M_g: 28.0, color: '#38bdf8', radiusScale: 1.0 },
+      O2: { name: '酸素', formula: 'O₂', M_g: 32.0, color: '#60a5fa', radiusScale: 1.05 }
+    };
+
+    // --- シミュレーション状態 ---
+    const state = {
+      gasKey: 'N2',
+      temperature: 300,        // [K]
+      numMolecules: 30,
+      isPlaying: true,
+      isSlow: false,
+      showVector: true,
+      showVx: true,
+      showRoundTrip: false,
+      showTrail: true,
+      intermolecularCollision: false,
+      currentStep: 1,
+
+      // 容器内の論理座標系: [-1, 1] の立方体 (一辺の長さ L = 2.0 に対応)
+      molecules: [],
+      featuredTrail: [],       // 注目分子の軌跡履歴
+      rightWallFlash: 0,       // 右壁の発光強度 (0 ~ 1)
+      hitRipples: [],          // 右壁の衝突波紋エフェクト
+      impulseArrowTimer: 0,    // 壁に与える力積ベクトル矢印の表示タイマー
+      lastImpulsePos: { y: 0, z: 0 },
+      collisionTimestamps: [], // 直近の右壁衝突時刻リスト（頻度計算用）
+      simTime: 0,
+      impulseToastTimer: 0
+    };
+
+    // --- ステップ別解説コンテンツ ---
+    const STEP_EXPLANATIONS = {
+      1: {
+        title: "Step 1：1回の壁との衝突による力積",
+        html: `
+          <p class="font-semibold text-blue-900">質量 $m$ の分子1個が、速度 $\\vec{v} = (v_x, v_y, v_z)$ で右の壁（$yz$面）に弾性衝突する場合を考えます。</p>
+          <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-1.5">
+            <p class="text-xs text-slate-500 font-semibold">● 衝突前後の速度変化（$x$成分）</p>
+            <p>壁はなめらかなので $y, z$ 成分は変化せず、$x$ 成分のみ向きが逆転します：</p>
+            <div class="text-center py-1 font-bold text-slate-900">
+              $v_x \\longrightarrow -v_x$
+            </div>
+            <p class="text-xs text-slate-500 font-semibold pt-1">● 分子が壁から受ける力積の大きさ $I$</p>
+            <div class="text-center py-1 font-bold text-rose-600">
+              $I = |(-mv_x) - mv_x| = 2mv_x$
+            </div>
+          </div>
+          <p class="text-xs text-slate-600">
+            作用・反作用の法則より、<strong>壁も分子から大きさ $2mv_x$ の力積</strong>を受けます。<br>
+            <span class="text-blue-600 font-medium">💡 ヒント：スロー再生にして赤い注目分子が右壁に当たる瞬間を見てみましょう！</span>
+          </p>
+        `
+      },
+      2: {
+        title: "Step 2：時間 $\\Delta t$ あたりの衝突回数と平均の力",
+        html: `
+          <p class="font-semibold text-blue-900">一辺の長さ $L$ の立方体の中で、分子が右壁にぶつかり、左壁で跳ね返って再び右壁に戻るまでの時間は？</p>
+          <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-1.5">
+            <p class="text-xs text-slate-500 font-semibold">● 1往復にかかる時間 $t_0$ と時間 $\\Delta t$ 内の衝突回数</p>
+            <p>往復距離は $2L$ なので、1回の衝突間隔は $t_0 = \\frac{2L}{v_x}$ です。よって時間 $\\Delta t$ あたりの衝突回数は：</p>
+            <div class="text-center py-1 font-bold text-slate-900">
+              $\\text{衝突回数} = \\frac{\\Delta t}{2L / v_x} = \\frac{v_x \\Delta t}{2L}$
+            </div>
+            <p class="text-xs text-slate-500 font-semibold pt-1">● 分子1個が右壁に及ぼす平均の力 $\\bar{f}$</p>
+            <p>力積の合計 $= \\bar{f} \\Delta t$ より：</p>
+            <div class="text-center py-1 font-bold text-blue-700">
+              $\\bar{f} = \\frac{1}{\\Delta t} \\left( 2mv_x \\cdot \\frac{v_x \\Delta t}{2L} \\right) = \\frac{mv_x^2}{L}$
+            </div>
+          </div>
+          <p class="text-xs text-slate-600">
+            <span class="text-blue-600 font-medium">💡 ヒント：「往復軌跡 $\\Delta t = 2L/v_x$」にチェックを入れると、1往復の距離 $2L$ が視覚化されます。</span>
+          </p>
+        `
+      },
+      3: {
+        title: "Step 3：全分子による圧力 $P$ と運動の等方性",
+        html: `
+          <p class="font-semibold text-blue-900">$N$ 個すべての分子が右壁（面積 $S = L^2$）に及ぼす力の合計 $F$ から圧力 $P$ を求めます。</p>
+          <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-1.5">
+            <p class="text-xs text-slate-500 font-semibold">● $N$ 個の分子による全圧力 $P$</p>
+            <div class="text-center py-1 font-bold text-slate-900">
+              $P = \\frac{F}{L^2} = \\frac{N m \\overline{v_x^2}}{L^3} = \\frac{N m \\overline{v_x^2}}{V}$
+            </div>
+            <p class="text-xs text-slate-500 font-semibold pt-1">● 空間の等方性（三平方の定理）</p>
+            <p>分子はあらゆる方向に均等に飛び回るため、$\overline{v_x^2} = \overline{v_y^2} = \overline{v_z^2}$ が成り立ちます。よって：</p>
+            <div class="text-center py-1 font-bold text-indigo-700">
+              $\\overline{v^2} = \\overline{v_x^2} + \\overline{v_y^2} + \\overline{v_z^2} = 3\\overline{v_x^2} \\iff \\overline{v_x^2} = \\frac{1}{3}\\overline{v^2}$
+            </div>
+            <div class="text-center py-1 font-bold text-rose-600 bg-rose-50 rounded">
+              $\\therefore P = \\frac{N m \\overline{v^2}}{3V} \\iff PV = \\frac{1}{3} N m \\overline{v^2}$
+            </div>
+          </div>
+        `
+      },
+      4: {
+        title: "Step 4：状態方程式との比較・二乗平均速度の導出",
+        html: `
+          <p class="font-semibold text-blue-900">気体分子運動論の式と、理想気体の状態方程式 $PV = nRT$ を比較します。</p>
+          <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-1.5">
+            <p>物質量 $n = \\frac{N}{N_A}$、ボルツマン定数 $k = \\frac{R}{N_A}$ を用いると：</p>
+            <div class="text-center py-1 font-bold text-slate-900">
+              $\\frac{1}{3} N m \\overline{v^2} = nRT = N k T$
+            </div>
+            <p class="text-xs text-slate-500 font-semibold pt-1">● 1分子あたりの平均運動エネルギー</p>
+            <div class="text-center py-1 font-bold text-amber-700">
+              $\\frac{1}{2} m \\overline{v^2} = \\frac{3}{2} k T$
+            </div>
+            <p class="text-xs text-slate-500 font-semibold pt-1">● 二乗平均速度 $\\sqrt{\\overline{v^2}}$（モル質量 $M = m N_A$）</p>
+            <div class="text-center py-1.5 font-bold text-blue-700 bg-blue-50 rounded border border-blue-200 text-base">
+              $\\sqrt{\\overline{v^2}} = \\sqrt{\\frac{3kT}{m}} = \\sqrt{\\frac{3RT}{M}}$
+            </div>
+          </div>
+          <p class="text-xs text-slate-600">
+            <strong>結論：</strong>同じ温度 $T$ なら、モル質量 $M$ が小さい気体（水素やヘリウム）ほど速く飛び回ります！
+          </p>
+        `
+      }
+    };
+
+    // --- DOM要素の取得 ---
+    const simCanvas = document.getElementById('simCanvas');
+    const ctx = simCanvas.getContext('2d');
+    const chartCanvas = document.getElementById('chartCanvas');
+    const chartCtx = chartCanvas.getContext('2d');
+
+    // --- 物理計算ヘルパー ---
+    function getTheoreticalVrms() {
+      const M_kg = GAS_DATA[state.gasKey].M_g * 1e-3; // [kg/mol]
+      return Math.sqrt((3 * R_GAS * state.temperature) / M_kg); // [m/s]
+    }
+
+    // シミュレーション内の基準速さ（ピクセル/論理座標換算用）
+    // 窒素(300K, 517m/s)を基準の論理速度 1.15 [unit/s] とする
+    function getSimSpeedScale() {
+      const vrms = getTheoreticalVrms();
+      return (vrms / 517.0) * 1.15;
+    }
+
+    // マクスウェル分布に近い速度サンプル生成（Box-Muller法で3成分ガウス分布）
+    function randn() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    // --- 分子の初期化と数調整 ---
+    function createMolecule(isFeatured = false) {
+      const sigma = getSimSpeedScale() / Math.sqrt(3);
+      let vx = randn() * sigma;
+      let vy = randn() * sigma;
+      let vz = randn() * sigma;
+
+      // 注目分子は視覚的に分かりやすいよう、極端に遅すぎずx方向成分もしっかり持つ速度にする
+      if (isFeatured) {
+        const base = getSimSpeedScale();
+        vx = (Math.random() > 0.5 ? 1 : -1) * base * 0.72;
+        vy = (Math.random() > 0.5 ? 1 : -1) * base * 0.48;
+        vz = (Math.random() > 0.5 ? 1 : -1) * base * 0.45;
+      }
+
+      const margin = 0.12;
+      return {
+        x: (Math.random() * 2 - 1) * (1 - margin),
+        y: (Math.random() * 2 - 1) * (1 - margin),
+        z: (Math.random() * 2 - 1) * (1 - margin),
+        vx,
+        vy,
+        vz,
+        isFeatured
+      };
+    }
+
+    function initMolecules() {
+      state.molecules = [];
+      for (let i = 0; i < state.numMolecules; i++) {
+        state.molecules.push(createMolecule(i === 0));
+      }
+      normalizeEnsembleEnergy();
+      state.featuredTrail = [];
+      state.collisionTimestamps = [];
+      state.hitRipples = [];
+      state.impulseArrowTimer = 0;
+    }
+
+    // 現在の温度・気体種類に応じた理論上の二乗平均速度に全分子の運動エネルギーをスケーリング
+    function normalizeEnsembleEnergy() {
+      if (state.molecules.length === 0) return;
+      const targetScale = getSimSpeedScale();
+      let sumSq = 0;
+      for (const m of state.molecules) {
+        sumSq += m.vx * m.vx + m.vy * m.vy + m.vz * m.vz;
+      }
+      const currentRms = Math.sqrt(sumSq / state.molecules.length);
+      if (currentRms > 1e-6) {
+        const factor = targetScale / currentRms;
+        for (const m of state.molecules) {
+          m.vx *= factor;
+          m.vy *= factor;
+          m.vz *= factor;
+        }
+      }
+    }
+
+    // 分子数の増減に合わせて配列を調整
+    function adjustMoleculeCount(newCount) {
+      state.numMolecules = newCount;
+      while (state.molecules.length < newCount) {
+        state.molecules.push(createMolecule(state.molecules.length === 0));
+      }
+      if (state.molecules.length > newCount) {
+        state.molecules.length = newCount;
+      }
+      normalizeEnsembleEnergy();
+    }
+
+    // --- 3D -> 2D 透視投影 & 厳密な立方体ワイヤーフレーム幾何学 ---
+    // 右手座標系: x=[-1,1](左->右), y=[-1,1](下->上), z=[-1,1](奥->手前)
+    // マウスドラッグ・タッチ操作で yaw（水平回転）・pitch（垂直傾き）を自由に3D回転可能
+    const DEFAULT_CAMERA = {
+      yaw: -0.44,    // Y軸回転: 右面(x=+1)が手前右側に大きく見える初期角度
+      pitch: 0.28,   // X軸回転: 上面(y=+1)が見下ろせる初期角度
+      fov: 4.8
+    };
+
+    const CUBE_CAMERA = {
+      yaw: DEFAULT_CAMERA.yaw,
+      pitch: DEFAULT_CAMERA.pitch,
+      fov: DEFAULT_CAMERA.fov
+    };
+
+    // 3D空間の点をカメラ座標系へ変換し、2Dスクリーン座標とカメラ空間Zを返す
+    function project3D(x, y, z, width, height) {
+      const { yaw, pitch, fov } = CUBE_CAMERA;
+
+      // 1. Y軸回転 (x, z)
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const x1 = x * cosY - z * sinY;
+      const z1 = x * sinY + z * cosY;
+
+      // 2. X軸回転 (y, z1)
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+      const y2 = y * cosP - z1 * sinP;
+      const z2 = y * sinP + z1 * cosP;
+
+      // カメラは +Z 方向（z_cam = fov + 1.4）に位置するとみなす
+      const camDist = fov + 1.4;
+      const depthFromCam = camDist - z2; // 手前ほど小さく、奥ほど大きい
+      const perspective = fov / depthFromCam;
+      const boxScale = Math.min(width, height) * 0.44;
+
+      const screenX = width * 0.48 + x1 * boxScale * perspective;
+      const screenY = height * 0.52 - y2 * boxScale * perspective;
+
+      return {
+        sx: screenX,
+        sy: screenY,
+        scale: perspective,
+        depth: depthFromCam,
+        camPos: { x: x1, y: y2, z: z2 } // カメラ回転後の3D座標（背面カリング用）
+      };
+    }
+
+    // 立方体の8頂点定義（インデックス 0..7）
+    const CUBE_VERTICES_LOCAL = [
+      [-1, -1, -1], // 0: 左・下・奥 (最奥頂点)
+      [ 1, -1, -1], // 1: 右・下・奥
+      [-1,  1, -1], // 2: 左・上・奥
+      [ 1,  1, -1], // 3: 右・上・奥
+      [-1, -1,  1], // 4: 左・下・手前
+      [ 1, -1,  1], // 5: 右・下・手前
+      [-1,  1,  1], // 6: 左・上・手前
+      [ 1,  1,  1]  // 7: 右・上・手前 (最手前頂点)
+    ];
+
+    // 立方体の6面定義（外向き法線ベクトルと、外から見て反時計回りの4頂点インデックス）
+    const CUBE_FACES = [
+      { id: 'right',  name: '右壁(観測面)', normal: [ 1,  0,  0], verts: [5, 1, 3, 7] }, // x = +1
+      { id: 'left',   name: '左壁',         normal: [-1,  0,  0], verts: [0, 4, 6, 2] }, // x = -1
+      { id: 'top',    name: '上面',         normal: [ 0,  1,  0], verts: [6, 7, 3, 2] }, // y = +1
+      { id: 'bottom', name: '底面',         normal: [ 0, -1,  0], verts: [0, 1, 5, 4] }, // y = -1
+      { id: 'front',  name: '前面',         normal: [ 0,  0,  1], verts: [4, 5, 7, 6] }, // z = +1
+      { id: 'back',   name: '背面',         normal: [ 0,  0, -1], verts: [1, 0, 2, 3] }  // z = -1
+    ];
+
+    // 立方体の12辺定義（両端頂点インデックスと、この辺を共有する2つの面のID）
+    const CUBE_EDGES = [
+      // X軸に平行な4辺
+      { a: 0, b: 1, faces: ['bottom', 'back'] },
+      { a: 2, b: 3, faces: ['top', 'back'] },
+      { a: 4, b: 5, faces: ['bottom', 'front'] },
+      { a: 6, b: 7, faces: ['top', 'front'] },
+      // Y軸に平行な4辺
+      { a: 0, b: 2, faces: ['left', 'back'] },
+      { a: 1, b: 3, faces: ['right', 'back'] },
+      { a: 4, b: 6, faces: ['left', 'front'] },
+      { a: 5, b: 7, faces: ['right', 'front'] },
+      // Z軸に平行な4辺
+      { a: 0, b: 4, faces: ['left', 'bottom'] },
+      { a: 1, b: 5, faces: ['right', 'bottom'] },
+      { a: 2, b: 6, faces: ['left', 'top'] },
+      { a: 3, b: 7, faces: ['right', 'top'] }
+    ];
+
+    /**
+     * 厳密な背面カリング（Back-face culling）による可視面判定:
+     * 回転後の面中心からカメラ位置 (0, 0, camDist) への視線ベクトルと、
+     * 回転後の外向き法線ベクトルの内積が正 (> 0) であれば「手前に見えている可視面」、
+     * 負 (<= 0) であれば「奥に隠れている背面」と判定する。
+     */
+    function computeCubeVisibility(projVerts) {
+      const { yaw, pitch, fov } = CUBE_CAMERA;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const camDist = fov + 1.4;
+
+      const visibleFaces = {};
+
+      for (const face of CUBE_FACES) {
+        const [nx, ny, nz] = face.normal;
+        // 法線ベクトルに頂点と同じY軸・X軸回転を適用
+        const nx1 = nx * cosY - nz * sinY;
+        const nz1 = nx * sinY + nz * cosY;
+        const ny2 = ny * cosP - nz1 * sinP;
+        const nz2 = ny * sinP + nz1 * cosP;
+
+        // 面の中心座標（回転後）
+        let cx = 0, cy = 0, cz = 0;
+        for (const vi of face.verts) {
+          cx += projVerts[vi].camPos.x;
+          cy += projVerts[vi].camPos.y;
+          cz += projVerts[vi].camPos.z;
+        }
+        cx *= 0.25; cy *= 0.25; cz *= 0.25;
+
+        // 面の中心からカメラ (0, 0, camDist) へ向かう視線ベクトル
+        const vx = -cx;
+        const vy = -cy;
+        const vz = camDist - cz;
+
+        // 内積 > 0 なら可視面
+        visibleFaces[face.id] = (nx1 * vx + ny2 * vy + nz2 * vz) > 0;
+      }
+
+      return visibleFaces;
+    }
+
+    // --- 物理演算ステップ ---
+    function updatePhysics(dt) {
+      if (!state.isPlaying) return;
+
+      const effectiveDt = state.isSlow ? dt * 0.25 : dt;
+      advanceSimulationStep(effectiveDt, dt);
+    }
+
+    function advanceSimulationStep(effectiveDt, realDt = effectiveDt) {
+      state.simTime += effectiveDt;
+
+      const r = 0.048 * GAS_DATA[state.gasKey].radiusScale; // 論理空間での分子半径
+      const bound = 1.0 - r;
+
+      // 位置更新と壁との弾性衝突
+      for (let i = 0; i < state.molecules.length; i++) {
+        const m = state.molecules[i];
+        m.x += m.vx * effectiveDt;
+        m.y += m.vy * effectiveDt;
+        m.z += m.vz * effectiveDt;
+
+        // 注目分子の軌跡記録
+        if (m.isFeatured) {
+          const last = state.featuredTrail[state.featuredTrail.length - 1];
+          if (!last || Math.hypot(m.x - last.x, m.y - last.y, m.z - last.z) > 0.035) {
+            state.featuredTrail.push({ x: m.x, y: m.y, z: m.z });
+            if (state.featuredTrail.length > 48) {
+              state.featuredTrail.shift();
+            }
+          }
+        }
+
+        // 右壁 (x = +1) との衝突チェック
+        if (m.x > bound) {
+          m.x = bound;
+          if (m.vx > 0) {
+            m.vx = -m.vx;
+            onRightWallHit(m);
+          }
+        }
+        // 左壁 (x = -1)
+        if (m.x < -bound) {
+          m.x = -bound;
+          if (m.vx < 0) m.vx = -m.vx;
+        }
+        // 上壁 (y = +1)
+        if (m.y > bound) {
+          m.y = bound;
+          if (m.vy > 0) m.vy = -m.vy;
+        }
+        // 下壁 (y = -1)
+        if (m.y < -bound) {
+          m.y = -bound;
+          if (m.vy < 0) m.vy = -m.vy;
+        }
+        // 手前壁 (z = +1)
+        if (m.z > bound) {
+          m.z = bound;
+          if (m.vz > 0) m.vz = -m.vz;
+        }
+        // 奥壁 (z = -1)
+        if (m.z < -bound) {
+          m.z = -bound;
+          if (m.vz < 0) m.vz = -m.vz;
+        }
+      }
+
+      // 分子同士の弾性衝突（オプションON時のみ）
+      if (state.intermolecularCollision) {
+        const minDist = r * 2.0;
+        const minDistSq = minDist * minDist;
+        for (let i = 0; i < state.molecules.length; i++) {
+          for (let j = i + 1; j < state.molecules.length; j++) {
+            const a = state.molecules[i];
+            const b = state.molecules[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dz = b.z - a.z;
+            const distSq = dx * dx + dy * dy + dz * dz;
+
+            if (distSq < minDistSq && distSq > 1e-9) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const nz = dz / dist;
+
+              // めり込み解消
+              const overlap = 0.5 * (minDist - dist);
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              a.z -= nz * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+              b.z += nz * overlap;
+
+              // 相対速度の法線成分交換（同質量弾性衝突）
+              const dvx = b.vx - a.vx;
+              const dvy = b.vy - a.vy;
+              const dvz = b.vz - a.vz;
+              const vn = dvx * nx + dvy * ny + dvz * nz;
+
+              if (vn < 0) {
+                a.vx += vn * nx;
+                a.vy += vn * ny;
+                a.vz += vn * nz;
+                b.vx -= vn * nx;
+                b.vy -= vn * ny;
+                b.vz -= vn * nz;
+              }
+            }
+          }
+        }
+      }
+
+      // エフェクトの減衰
+      state.rightWallFlash = Math.max(0, state.rightWallFlash - effectiveDt * 3.2);
+      state.impulseArrowTimer = Math.max(0, state.impulseArrowTimer - effectiveDt);
+      if (state.impulseToastTimer > 0) {
+        state.impulseToastTimer -= realDt;
+        if (state.impulseToastTimer <= 0) {
+          document.getElementById('impulse-toast').classList.add('opacity-0');
+        }
+      }
+
+      for (let i = state.hitRipples.length - 1; i >= 0; i--) {
+        state.hitRipples[i].age += effectiveDt;
+        if (state.hitRipples[i].age > 0.65) {
+          state.hitRipples.splice(i, 1);
+        }
+      }
+
+      // 過去2秒間の衝突履歴のみ保持
+      state.collisionTimestamps = state.collisionTimestamps.filter(t => state.simTime - t <= 2.0);
+    }
+
+    function onRightWallHit(m) {
+      state.collisionTimestamps.push(state.simTime);
+      state.rightWallFlash = Math.min(1.0, state.rightWallFlash + (m.isFeatured ? 1.0 : 0.3));
+      state.hitRipples.push({
+        y: m.y,
+        z: m.z,
+        age: 0,
+        isFeatured: m.isFeatured
+      });
+
+      if (m.isFeatured) {
+        state.impulseArrowTimer = 0.85;
+        state.lastImpulsePos = { y: m.y, z: m.z };
+        const toast = document.getElementById('impulse-toast');
+        toast.classList.remove('opacity-0');
+        state.impulseToastTimer = 1.4;
+      }
+    }
+
+    // --- Canvas 描画処理 ---
+    function drawArrow2D(ctx, fromX, fromY, toX, toY, color, lineWidth = 2.5, headLen = 9) {
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const len = Math.hypot(dx, dy);
+      if (len < 3) return;
+
+      const angle = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(toX, toY);
+      ctx.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderSimulation() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = simCanvas.getBoundingClientRect();
+      if (simCanvas.width !== Math.floor(rect.width * dpr) || simCanvas.height !== Math.floor(rect.height * dpr)) {
+        simCanvas.width = Math.floor(rect.width * dpr);
+        simCanvas.height = Math.floor(rect.height * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const cw = rect.width;
+      const ch = rect.height;
+
+      ctx.clearRect(0, 0, cw, ch);
+
+      // 8頂点を投影し、6面の可視性（背面カリング）を厳密計算
+      const pv = CUBE_VERTICES_LOCAL.map(([x, y, z]) => project3D(x, y, z, cw, ch));
+      const visibleFaces = computeCubeVisibility(pv);
+
+      // 1. 奥側の面（背面・底面・左面）の淡い塗りつぶし（箱の立体感を出す背景面）
+      const backFaceFills = [
+        { verts: [1, 0, 2, 3], color: 'rgba(226, 232, 240, 0.32)' }, // 奥面 (back)
+        { verts: [0, 1, 5, 4], color: 'rgba(203, 213, 225, 0.38)' }, // 底面 (bottom)
+        { verts: [0, 4, 6, 2], color: 'rgba(226, 232, 240, 0.25)' }  // 左面 (left)
+      ];
+      for (const bf of backFaceFills) {
+        ctx.fillStyle = bf.color;
+        ctx.beginPath();
+        ctx.moveTo(pv[bf.verts[0]].sx, pv[bf.verts[0]].sy);
+        for (let k = 1; k < 4; k++) {
+          ctx.lineTo(pv[bf.verts[k]].sx, pv[bf.verts[k]].sy);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 2. 右壁（観測壁面 S = L^2, x = +1）の半透明青色ハイライト＆衝突発光
+      const step3Highlight = (state.currentStep === 3) ? 0.08 : 0;
+      const flashAlpha = 0.12 + step3Highlight + state.rightWallFlash * 0.32;
+      ctx.fillStyle = `rgba(59, 130, 246, ${flashAlpha})`;
+      ctx.beginPath();
+      ctx.moveTo(pv[5].sx, pv[5].sy);
+      ctx.lineTo(pv[1].sx, pv[1].sy);
+      ctx.lineTo(pv[3].sx, pv[3].sy);
+      ctx.lineTo(pv[7].sx, pv[7].sy);
+      ctx.closePath();
+      ctx.fill();
+
+      // 右壁の衝突波紋エフェクト
+      for (const rip of state.hitRipples) {
+        const p = project3D(1.0, rip.y, rip.z, cw, ch);
+        const radius = (rip.age / 0.65) * (rip.isFeatured ? 38 : 20);
+        const alpha = (1 - rip.age / 0.65) * (rip.isFeatured ? 0.95 : 0.55);
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = rip.isFeatured ? `rgba(249, 115, 22, ${alpha})` : `rgba(37, 99, 235, ${alpha})`;
+        ctx.lineWidth = rip.isFeatured ? 3.0 : 1.5;
+        ctx.stroke();
+      }
+
+      // 3. 【重要】背面カリングに基づく「奥の隠れ辺（破線）」の描画
+      // 2つの不可視面（背面）のみに属する3辺（最奥頂点 pv[0] から伸びる3辺）を破線で描画
+      ctx.save();
+      ctx.strokeStyle = '#94a3b8'; // スレートグレー（教科書見取り図の隠れ線）
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 5]);
+      ctx.lineCap = 'round';
+      for (const edge of CUBE_EDGES) {
+        const isFrontEdge = visibleFaces[edge.faces[0]] || visibleFaces[edge.faces[1]];
+        if (!isFrontEdge) {
+          ctx.beginPath();
+          ctx.moveTo(pv[edge.a].sx, pv[edge.a].sy);
+          ctx.lineTo(pv[edge.b].sx, pv[edge.b].sy);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // 4. 注目分子の「往復距離 2L ガイド (Δt = 2L / vx)」の描画
+      const featured = state.molecules[0];
+      if (state.showRoundTrip && featured) {
+        const leftWallPt = project3D(-1, featured.y, featured.z, cw, ch);
+        const rightWallPt = project3D(1, featured.y, featured.z, cw, ch);
+
+        ctx.save();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(leftWallPt.sx, leftWallPt.sy);
+        ctx.lineTo(rightWallPt.sx, rightWallPt.sy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 両端のマーカー
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath(); ctx.arc(leftWallPt.sx, leftWallPt.sy, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(rightWallPt.sx, rightWallPt.sy, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        // ラベル背景付きテキスト
+        const midX = (leftWallPt.sx + rightWallPt.sx) * 0.5;
+        const midY = (leftWallPt.sy + rightWallPt.sy) * 0.5 - 12;
+        ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+        ctx.fillStyle = '#b45309';
+        ctx.textAlign = 'center';
+        ctx.fillText('往復距離 2L（時間 Δt = 2L / vₓ）', midX, midY);
+        ctx.restore();
+      }
+
+      // 5. 注目分子の軌跡（トレイル）描画
+      if (state.showTrail && state.featuredTrail.length > 1) {
+        ctx.save();
+        for (let i = 1; i < state.featuredTrail.length; i++) {
+          const p0 = project3D(state.featuredTrail[i - 1].x, state.featuredTrail[i - 1].y, state.featuredTrail[i - 1].z, cw, ch);
+          const p1 = project3D(state.featuredTrail[i].x, state.featuredTrail[i].y, state.featuredTrail[i].z, cw, ch);
+          const alpha = (i / state.featuredTrail.length) * 0.45;
+          ctx.strokeStyle = `rgba(249, 115, 22, ${alpha})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(p0.sx, p0.sy);
+          ctx.lineTo(p1.sx, p1.sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 6. 分子をZソート（奥から手前の順に描画）
+      const projectedMols = state.molecules.map(m => {
+        const proj = project3D(m.x, m.y, m.z, cw, ch);
+        return { m, proj };
+      }).sort((a, b) => b.proj.depth - a.proj.depth);
+
+      const basePixelR = Math.min(cw, ch) * 0.021 * GAS_DATA[state.gasKey].radiusScale;
+
+      for (const item of projectedMols) {
+        const { m, proj } = item;
+        const r = Math.max(4.5, basePixelR * proj.scale * (m.isFeatured ? 1.25 : 1.0));
+
+        // 床面 (y = -1) への落ち影
+        const shadowProj = project3D(m.x, -1, m.z, cw, ch);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+        ctx.beginPath();
+        ctx.ellipse(shadowProj.sx, shadowProj.sy, r * 0.95, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 球体グラデーション
+        const grad = ctx.createRadialGradient(
+          proj.sx - r * 0.32, proj.sy - r * 0.32, r * 0.1,
+          proj.sx, proj.sy, r
+        );
+        if (m.isFeatured) {
+          grad.addColorStop(0, '#fed7aa');
+          grad.addColorStop(0.45, '#f97316');
+          grad.addColorStop(1, '#c2410c');
+        } else {
+          grad.addColorStop(0, '#bae6fd');
+          grad.addColorStop(0.55, '#0284c7');
+          grad.addColorStop(1, '#0369a1');
+        }
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(proj.sx, proj.sy, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 注目分子の輪郭と速度ベクトル・成分分解表示
+        if (m.isFeatured) {
+          ctx.strokeStyle = '#7c2d12';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          const vecScale = 0.38;
+          const tip3D = project3D(
+            m.x + m.vx * vecScale,
+            m.y + m.vy * vecScale,
+            m.z + m.vz * vecScale,
+            cw, ch
+          );
+
+          // x成分分解 (vx: 緑) と垂直成分 (vyz: 点線) の描画
+          if (state.showVx) {
+            const tipVx = project3D(m.x + m.vx * vecScale, m.y, m.z, cw, ch);
+            drawArrow2D(ctx, proj.sx, proj.sy, tipVx.sx, tipVx.sy, '#059669', 2.8, 9);
+
+            // 分解の補助点線 (vyz 成分)
+            ctx.save();
+            ctx.strokeStyle = 'rgba(5, 150, 105, 0.65)';
+            ctx.setLineDash([3, 3]);
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(tipVx.sx, tipVx.sy);
+            ctx.lineTo(tip3D.sx, tip3D.sy);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.font = 'bold 13px "Inter", sans-serif';
+            ctx.fillStyle = '#047857';
+            ctx.fillText('vₓ', tipVx.sx + 6, tipVx.sy - 5);
+          }
+
+          // 全速度ベクトル v (赤) の描画
+          if (state.showVector) {
+            drawArrow2D(ctx, proj.sx, proj.sy, tip3D.sx, tip3D.sy, '#dc2626', 3.0, 10);
+            ctx.font = 'bold 13px "Inter", sans-serif';
+            ctx.fillStyle = '#b91c1c';
+            ctx.fillText('v', tip3D.sx + 6, tip3D.sy - 5);
+          }
+        }
+      }
+
+      // 7. 壁に与える力積ベクトル I = 2mvx の表示（衝突直後）
+      if (state.impulseArrowTimer > 0) {
+        const hitPt = project3D(1.0, state.lastImpulsePos.y, state.lastImpulsePos.z, cw, ch);
+        const impulseTip = project3D(1.38, state.lastImpulsePos.y, state.lastImpulsePos.z, cw, ch);
+        drawArrow2D(ctx, hitPt.sx, hitPt.sy, impulseTip.sx, impulseTip.sy, '#e11d48', 3.5, 11);
+
+        ctx.save();
+        ctx.font = 'bold 13px "Inter", "Noto Sans JP", sans-serif';
+        ctx.fillStyle = '#be123c';
+        ctx.textAlign = 'left';
+        ctx.fillText('力積 I = 2mvₓ', impulseTip.sx + 6, impulseTip.sy + 4);
+        ctx.restore();
+      }
+
+      // 8. 【重要】背面カリングに基づく「手前の可視辺（実線）」の描画
+      // 少なくとも1つの可視面に属する9辺（外周6辺＋最手前頂点 pv[7] に集まる3辺）を途切れのない実線で描画
+      ctx.save();
+      ctx.strokeStyle = '#1e293b'; // 濃いネイビー・スレート（くっきりした実線）
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const edge of CUBE_EDGES) {
+        const isFrontEdge = visibleFaces[edge.faces[0]] || visibleFaces[edge.faces[1]];
+        if (isFrontEdge) {
+          ctx.beginPath();
+          ctx.moveTo(pv[edge.a].sx, pv[edge.a].sy);
+          ctx.lineTo(pv[edge.b].sx, pv[edge.b].sy);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // 9. 寸法ラベル（一辺 L と右観測壁面 S = L^2）
+      ctx.save();
+      ctx.font = 'bold 14px "Inter", "Noto Sans JP", sans-serif';
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      // 手前下辺 (pv[4] - pv[5]) の下に L
+      ctx.fillText('L', (pv[4].sx + pv[5].sx) * 0.5, (pv[4].sy + pv[5].sy) * 0.5 + 20);
+      // 手前左辺 (pv[4] - pv[6]) の左に L
+      ctx.fillText('L', pv[4].sx - 16, (pv[4].sy + pv[6].sy) * 0.5);
+      // 右下奥行辺 (pv[5] - pv[1]) の右下に L
+      ctx.fillText('L', (pv[5].sx + pv[1].sx) * 0.5 + 14, (pv[5].sy + pv[1].sy) * 0.5 + 14);
+
+      // 観測壁面 S ラベル（右壁面の中心上部に追従）
+      const rightFaceCenterX = (pv[5].sx + pv[1].sx + pv[3].sx + pv[7].sx) * 0.25;
+      const rightFaceTopY = Math.min(pv[3].sy, pv[7].sy) - 12;
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillText('壁面 S (= L²)', rightFaceCenterX, rightFaceTopY);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // --- 速度分布ヒストグラム & RMS vs 平均 グラフ描画 ---
+    function renderChart() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = chartCanvas.getBoundingClientRect();
+      if (chartCanvas.width !== Math.floor(rect.width * dpr) || chartCanvas.height !== Math.floor(rect.height * dpr)) {
+        chartCanvas.width = Math.floor(rect.width * dpr);
+        chartCanvas.height = Math.floor(rect.height * dpr);
+      }
+
+      chartCtx.save();
+      chartCtx.scale(dpr, dpr);
+      const cw = rect.width;
+      const ch = rect.height;
+      chartCtx.clearRect(0, 0, cw, ch);
+
+      const scaleToReal = 517.0 / 1.15; // 論理速度 -> 実測 m/s 換算
+      const maxSpeedDisplay = 1600;     // 横軸最大 [m/s] (水素600Kにも対応できるよう自動拡張)
+      const vrmsTheory = getTheoreticalVrms();
+      const axisMax = Math.max(1200, Math.ceil((vrmsTheory * 2.1) / 200) * 200);
+
+      const bins = 16;
+      const counts = new Array(bins).fill(0);
+      let sumV = 0;
+      let sumV2 = 0;
+
+      for (const m of state.molecules) {
+        const vReal = Math.hypot(m.vx, m.vy, m.vz) * scaleToReal;
+        sumV += vReal;
+        sumV2 += vReal * vReal;
+        const binIdx = Math.min(bins - 1, Math.floor((vReal / axisMax) * bins));
+        counts[binIdx]++;
+      }
+
+      const n = state.molecules.length || 1;
+      const vAvg = sumV / n;
+      const vRms = Math.sqrt(sumV2 / n);
+
+      const padL = 12, padR = 12, padT = 18, padB = 20;
+      const plotW = cw - padL - padR;
+      const plotH = ch - padT - padB;
+      const maxCount = Math.max(...counts, 3);
+      const barW = plotW / bins;
+
+      // ヒストグラム棒描画
+      for (let i = 0; i < bins; i++) {
+        const barH = (counts[i] / maxCount) * plotH;
+        const x = padL + i * barW + 1;
+        const y = padT + plotH - barH;
+        chartCtx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        chartCtx.strokeStyle = 'rgba(2, 132, 199, 0.6)';
+        chartCtx.lineWidth = 1;
+        chartCtx.fillRect(x, y, Math.max(1, barW - 2), barH);
+        chartCtx.strokeRect(x, y, Math.max(1, barW - 2), barH);
+      }
+
+      // 横軸ライン
+      chartCtx.strokeStyle = '#cbd5e1';
+      chartCtx.beginPath();
+      chartCtx.moveTo(padL, padT + plotH);
+      chartCtx.lineTo(padL + plotW, padT + plotH);
+      chartCtx.stroke();
+
+      // 平均の速さ v_avg 縦線 (緑)
+      const xAvg = padL + Math.min(1, vAvg / axisMax) * plotW;
+      chartCtx.strokeStyle = '#059669';
+      chartCtx.lineWidth = 2;
+      chartCtx.setLineDash([3, 3]);
+      chartCtx.beginPath();
+      chartCtx.moveTo(xAvg, padT - 4);
+      chartCtx.lineTo(xAvg, padT + plotH);
+      chartCtx.stroke();
+      chartCtx.setLineDash([]);
+
+      // 二乗平均速度 v_rms 縦線 (青)
+      const xRms = padL + Math.min(1, vRms / axisMax) * plotW;
+      chartCtx.strokeStyle = '#2563eb';
+      chartCtx.lineWidth = 2.5;
+      chartCtx.beginPath();
+      chartCtx.moveTo(xRms, padT - 4);
+      chartCtx.lineTo(xRms, padT + plotH);
+      chartCtx.stroke();
+
+      // ラベル描画
+      chartCtx.font = 'bold 10px "Inter", "Noto Sans JP", sans-serif';
+      chartCtx.fillStyle = '#059669';
+      chartCtx.textAlign = 'right';
+      chartCtx.fillText(`平均 v̄`, Math.max(36, xAvg - 3), 12);
+
+      chartCtx.fillStyle = '#1d4ed8';
+      chartCtx.textAlign = 'left';
+      chartCtx.fillText(`二乗平均 √(v²)`, Math.min(cw - 68, xRms + 4), 12);
+
+      chartCtx.fillStyle = '#64748b';
+      chartCtx.font = '10px "Inter", sans-serif';
+      chartCtx.textAlign = 'left';
+      chartCtx.fillText('0 m/s', padL, ch - 5);
+      chartCtx.textAlign = 'right';
+      chartCtx.fillText(`${axisMax} m/s`, cw - padR, ch - 5);
+
+      chartCtx.restore();
+
+      // 数値パネル更新
+      document.getElementById('stat-vrms').textContent = `${Math.round(vRms)} m/s`;
+      document.getElementById('stat-vavg').textContent = `${Math.round(vAvg)} m/s`;
+    }
+
+    // --- UI・数値HUDの定期更新 ---
+    function updateUIStats() {
+      const scaleToReal = 517.0 / 1.15;
+      const featured = state.molecules[0];
+      if (featured) {
+        const vx = Math.round(featured.vx * scaleToReal);
+        const vy = Math.round(featured.vy * scaleToReal);
+        const vz = Math.round(featured.vz * scaleToReal);
+        const spd = Math.round(Math.hypot(vx, vy, vz));
+        document.getElementById('hud-velocity').textContent = `v = (${vx}, ${vy}, ${vz}) m/s`;
+        document.getElementById('hud-speed').textContent = `|v| = ${spd} m/s`;
+      }
+
+      // 平均運動エネルギー K = 3/2 k T
+      const ke = 1.5 * K_B * state.temperature;
+      const exp = Math.floor(Math.log10(ke));
+      const mantissa = (ke / Math.pow(10, exp)).toFixed(2);
+      document.getElementById('stat-ke').textContent = `${mantissa} × 10⁻²¹ J`;
+
+      // 相対圧力 (基準: 300K, 30個 = 1.00 P0)
+      const relP = (state.temperature / 300) * (state.numMolecules / 30);
+      document.getElementById('stat-pressure').textContent = `${relP.toFixed(2)} × P₀`;
+
+      // 直近の右壁衝突頻度
+      const freq = (state.collisionTimestamps.length / 2.0).toFixed(1);
+      document.getElementById('stat-freq').textContent = freq;
+
+      const badge = document.getElementById('collision-badge');
+      if (state.rightWallFlash > 0.25) {
+        badge.textContent = '壁衝突: 力積 2mvₓ 発生！';
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-indigo-600 text-white font-semibold text-xs transition-colors';
+      } else {
+        badge.textContent = '壁衝突: 観測中';
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold text-xs transition-colors';
+      }
+    }
+
+    // --- KaTeX 数式レンダリングヘルパー ---
+    function renderMathInElementSafe(el) {
+      if (window.renderMathInElement) {
+        window.renderMathInElement(el, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
+    function setStep(stepNum) {
+      state.currentStep = Math.max(1, Math.min(4, stepNum));
+      const data = STEP_EXPLANATIONS[state.currentStep];
+      const container = document.getElementById('step-content');
+      container.innerHTML = `
+        <h3 class="font-bold text-base text-slate-900 border-b border-slate-200 pb-1.5">${data.title}</h3>
+        ${data.html}
+      `;
+      renderMathInElementSafe(container);
+
+      // タブのアクティブ状態更新
+      document.querySelectorAll('.step-tab').forEach(btn => {
+        const s = Number(btn.dataset.step);
+        if (s === state.currentStep) {
+          btn.className = 'step-tab py-2 px-1 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm transition';
+        } else {
+          btn.className = 'step-tab py-2 px-1 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+        }
+      });
+
+      document.getElementById('step-indicator').textContent = `${state.currentStep} / 4`;
+      document.getElementById('btn-prev-step').disabled = state.currentStep === 1;
+      document.getElementById('btn-next-step').disabled = state.currentStep === 4;
+
+      // ステップに応じた教育的な自動ガイド表示（ユーザーの操作を妨げない範囲で補助）
+      if (state.currentStep === 2 && !state.showRoundTrip) {
+        state.showRoundTrip = true;
+        document.getElementById('chk-roundtrip').checked = true;
+      }
+    }
+
+    // --- イベントリスナー設定 ---
+    function bindEvents() {
+      // 再生・一時停止
+      document.getElementById('btn-play-pause').addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        document.getElementById('icon-pause').classList.toggle('hidden', !state.isPlaying);
+        document.getElementById('icon-play').classList.toggle('hidden', state.isPlaying);
+      });
+
+      // コマ送り（一時停止して1フレーム分進行）
+      document.getElementById('btn-step-frame').addEventListener('click', () => {
+        if (state.isPlaying) {
+          state.isPlaying = false;
+          document.getElementById('icon-pause').classList.add('hidden');
+          document.getElementById('icon-play').classList.remove('hidden');
+        }
+        advanceSimulationStep(0.025, 0.025);
+      });
+
+      // スロー再生切り替え
+      const btnSlow = document.getElementById('btn-slow');
+      btnSlow.addEventListener('click', () => {
+        state.isSlow = !state.isSlow;
+        if (state.isSlow) {
+          btnSlow.classList.remove('bg-slate-100', 'text-slate-700', 'border-slate-300');
+          btnSlow.classList.add('bg-amber-500', 'text-white', 'border-amber-600');
+        } else {
+          btnSlow.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-300');
+          btnSlow.classList.remove('bg-amber-500', 'text-white', 'border-amber-600');
+        }
+      });
+
+      // リセット
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        initMolecules();
+      });
+
+      // 視点を初期角度へリセット
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        CUBE_CAMERA.yaw = DEFAULT_CAMERA.yaw;
+        CUBE_CAMERA.pitch = DEFAULT_CAMERA.pitch;
+      });
+
+      // --- 3D立方体のドラッグ・タッチ回転操作 ---
+      let isDragging = false;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+
+      const handlePointerDown = (clientX, clientY) => {
+        isDragging = true;
+        lastPointerX = clientX;
+        lastPointerY = clientY;
+      };
+
+      const handlePointerMove = (clientX, clientY) => {
+        if (!isDragging) return;
+        const dx = clientX - lastPointerX;
+        const dy = clientY - lastPointerY;
+        lastPointerX = clientX;
+        lastPointerY = clientY;
+
+        // 水平移動でY軸回転、垂直移動でX軸回転（真上・真下を超えないようピッチ角を制限）
+        CUBE_CAMERA.yaw += dx * 0.0085;
+        CUBE_CAMERA.pitch = Math.max(-Math.PI * 0.46, Math.min(Math.PI * 0.46, CUBE_CAMERA.pitch + dy * 0.0085));
+      };
+
+      const handlePointerUp = () => {
+        isDragging = false;
+      };
+
+      simCanvas.addEventListener('mousedown', (e) => {
+        handlePointerDown(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => {
+        handlePointerMove(e.clientX, e.clientY);
+      });
+      window.addEventListener('mouseup', handlePointerUp);
+
+      simCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      simCanvas.addEventListener('touchmove', (e) => {
+        if (isDragging && e.touches.length === 1) {
+          e.preventDefault();
+          handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+      window.addEventListener('touchend', handlePointerUp);
+
+      // 表示チェックボックス
+      document.getElementById('chk-vx').addEventListener('change', (e) => {
+        state.showVx = e.target.checked;
+      });
+      document.getElementById('chk-roundtrip').addEventListener('change', (e) => {
+        state.showRoundTrip = e.target.checked;
+      });
+      document.getElementById('chk-trail').addEventListener('change', (e) => {
+        state.showTrail = e.target.checked;
+        if (!state.showTrail) state.featuredTrail = [];
+      });
+      document.getElementById('chk-intermolecular').addEventListener('change', (e) => {
+        state.intermolecularCollision = e.target.checked;
+        const label = document.getElementById('collision-mode-label');
+        if (state.intermolecularCollision) {
+          label.textContent = '実在気体モデル：分子間衝突 ON';
+          label.className = 'bg-white/90 px-2 py-0.5 rounded border border-amber-400 text-amber-700 font-semibold';
+        } else {
+          label.textContent = '理想気体モデル：分子間衝突 OFF';
+          label.className = 'bg-white/90 px-2 py-0.5 rounded border border-slate-200 text-emerald-700 font-semibold';
+        }
+      });
+
+      // 気体種類ボタン
+      document.querySelectorAll('.gas-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.gasKey = btn.dataset.gas;
+          document.querySelectorAll('.gas-btn').forEach(b => {
+            b.className = 'gas-btn px-3 py-2 rounded-xl border text-left transition bg-white border-slate-200 hover:border-blue-400';
+            b.querySelector('div:first-child').className = 'font-bold text-slate-800 text-sm';
+            b.querySelector('div:last-child').className = 'text-xs text-slate-500';
+          });
+          btn.className = 'gas-btn px-3 py-2 rounded-xl border-2 text-left transition bg-blue-50 border-blue-600';
+          btn.querySelector('div:first-child').className = 'font-bold text-blue-900 text-sm';
+          btn.querySelector('div:last-child').className = 'text-xs text-blue-700';
+
+          normalizeEnsembleEnergy();
+        });
+      });
+
+      // 絶対温度 T スライダー
+      const sliderTemp = document.getElementById('slider-temp');
+      sliderTemp.addEventListener('input', (e) => {
+        state.temperature = Number(e.target.value);
+        const celsius = state.temperature - 273;
+        document.getElementById('val-temp').textContent = `${state.temperature} K (${celsius} ℃)`;
+        normalizeEnsembleEnergy();
+      });
+
+      // 分子数 N スライダー
+      const sliderNum = document.getElementById('slider-num');
+      sliderNum.addEventListener('input', (e) => {
+        const count = Number(e.target.value);
+        document.getElementById('val-num').textContent = `${count} 個`;
+        adjustMoleculeCount(count);
+      });
+
+      // ステップタブ・ボタン
+      document.querySelectorAll('.step-tab').forEach(btn => {
+        btn.addEventListener('click', () => setStep(Number(btn.dataset.step)));
+      });
+      document.getElementById('btn-prev-step').addEventListener('click', () => setStep(state.currentStep - 1));
+      document.getElementById('btn-next-step').addEventListener('click', () => setStep(state.currentStep + 1));
+    }
+
+    // --- メインアニメーションループ ---
+    let lastTimestamp = 0;
+    function mainLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      updatePhysics(dt);
+      renderSimulation();
+      renderChart();
+      updateUIStats();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    // --- 起動処理 ---
+    window.addEventListener('load', () => {
+      bindEvents();
+      initMolecules();
+      setStep(1);
+      renderMathInElementSafe(document.body);
+      requestAnimationFrame(mainLoop);
+    });
+  </script>
+</body>
+</html>
